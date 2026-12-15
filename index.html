@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IndicMeet meeting demo</title><meta name="claude:search" content="Two processed sales meetings, one in Bengali and one in Odia, shown in English. Each has a summary, key points, issues, action items, a sentiment timeline, a word cloud, the transcript and an audio player. Names are replaced with labels. Read-only meeting report demo.">
+  <meta name="robots" content="noindex,nofollow"><style>:root {
+  color-scheme: light;
+  --page: #f4f5fb;
+  --surface: #ffffff;
+  --ink: #191919;
+  --ink-2: #666666;
+  --line: #e6e7ef;
+  --grid: #eeeeee;
+  --pos: #257de0;      /* diverging pole: positive */
+  --neu: #a8a8a8;      /* diverging midpoint: neutral */
+  --neg: #ec4647;      /* diverging pole: negative */
+  --vol: #6a4ce2;      /* single-series volume (meeting counts) */
+  --accent1: #6a4ce2;
+  --accent2: #257de0;
+  --good: #0aac23;
+  --critical: #dc3c3d;
+  --warning: #fbb315;
+  --radius: 14px;
+  font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font-size: 14px; }
+a { color: var(--pos); text-decoration: none; }
+a:hover { text-decoration: underline; }
+button, select, input, textarea { font: inherit; }
+
+.top {
+  position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 24px; padding: 10px 24px;
+  background: linear-gradient(100deg, #1d1446 0%, #3a2a8f 45%, #1d5fb8 100%); color: #fff;
+  box-shadow: 0 2px 12px rgba(20, 10, 60, .25);
+}
+.brand { font-size: 18px; letter-spacing: .2px; display: flex; align-items: center; gap: 8px; }
+.brand .dot { width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle, #9df 0, #57f 60%, #a3f 100%);
+  box-shadow: 0 0 10px #8af; animation: pulse 2.4s infinite ease-in-out; }
+@keyframes pulse { 50% { box-shadow: 0 0 18px #b9f; } }
+nav { display: flex; gap: 4px; }
+nav a { color: #d9dcff; padding: 7px 14px; border-radius: 20px; }
+nav a.active, nav a:hover { background: rgba(255, 255, 255, .16); color: #fff; text-decoration: none; }
+.viewas { margin-left: auto; display: flex; gap: 8px; align-items: center; color: #d9dcff; }
+.viewas select { min-width: 260px; padding: 6px 10px; border-radius: 8px; border: 0; }
+
+main { padding: 20px 24px 60px; max-width: 1500px; margin: 0 auto; }
+h1 { font-size: 22px; margin: 4px 0 2px; }
+h2 { font-size: 15px; margin: 0 0 12px; }
+.muted { color: var(--ink-2); }
+.small { font-size: 12px; }
+.row { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
+.spacer { flex: 1; }
+.crumbs { display: flex; gap: 6px; flex-wrap: wrap; font-size: 13px; color: var(--ink-2); }
+.crumbs a { color: var(--ink-2); }
+.crumbs span.sep { opacity: .5; }
+
+.toolbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 12px 0 16px; }
+.seg { display: inline-flex; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+.seg button { border: 0; background: none; padding: 6px 14px; border-radius: 8px; cursor: pointer; color: var(--ink-2); }
+.seg button.on { background: #2b1f6e; color: #fff; }
+.toolbar input[type=date] { padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; }
+
+.banner { background: #fff6dc; border: 1px solid #f1d27a; padding: 8px 12px; border-radius: 10px; margin-bottom: 14px; }
+.banner.err { background: #fde8e8; border-color: #f2a5a5; }
+
+.grid { display: grid; gap: 16px; }
+.kpis { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: 16px; }
+.kpi { background: var(--surface); border-radius: var(--radius); padding: 14px 16px; border: 1px solid var(--line); position: relative; overflow: hidden; }
+.kpi::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: linear-gradient(90deg, var(--accent1), var(--accent2)); }
+.kpi .label { color: var(--ink-2); font-size: 12px; }
+.kpi .value { font-size: 26px; font-weight: 650; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.kpi .sub { color: var(--ink-2); font-size: 12px; margin-top: 2px; }
+.two { grid-template-columns: 1.4fr 1fr; }
+.three { grid-template-columns: 1fr 1fr 1fr; }
+@media (max-width: 1100px) { .two, .three { grid-template-columns: 1fr; } }
+.card { background: var(--surface); border-radius: var(--radius); border: 1px solid var(--line); padding: 16px; min-width: 0; }
+.card header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.card header h2 { margin: 0; }
+.card header .spacer { flex: 1; }
+.linkbtn { border: 0; background: none; color: var(--pos); cursor: pointer; padding: 0; font-size: 12px; }
+
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--ink-2); flex-wrap: wrap; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+svg text { font-family: inherit; }
+.axis text { fill: var(--ink-2); font-size: 11px; }
+.axis line, .axis path { stroke: var(--grid); }
+
+#tooltip { position: fixed; z-index: 50; pointer-events: none; background: #1b1b1f; color: #fff; padding: 8px 10px;
+  border-radius: 8px; font-size: 12px; line-height: 1.45; max-width: 300px; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+#tooltip b { font-weight: 600; }
+#tooltip i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; }
+
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; color: var(--ink-2); font-weight: 600; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+tr.click { cursor: pointer; }
+tr.click:hover td { background: #f7f7ff; }
+
+.chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 12px; font-size: 12px; white-space: nowrap; border: 1px solid var(--line); }
+.chip.positive::before, .chip.negative::before, .chip.neutral::before { content: ""; width: 8px; height: 8px; border-radius: 50%; }
+.chip.positive::before { background: var(--pos); }
+.chip.negative::before { background: var(--neg); }
+.chip.neutral::before { background: var(--neu); }
+.chip.status-done { color: #006c10; }
+.chip.status-failed { color: var(--critical); border-color: #f2a5a5; }
+.chip.status-queued, .chip.status-processing { color: #8a5a00; border-color: #f1d27a; }
+.chip.demo { background: #fff6dc; border-color: #f1d27a; color: #6b4b00; }
+.chip.lvl { background: #efeafd; border-color: #ded3fb; color: #3a2a8f; }
+
+.cloud { width: 100%; height: 300px; }
+.cloud text { cursor: default; }
+.transcript .seg-row { display: grid; grid-template-columns: 70px 90px 1fr 90px; gap: 10px; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+.transcript .seg-row.hl { background: #fffbe6; }
+.transcript .seg-row .t { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.transcript .seg-row.rejected { opacity: .55; }
+.bullets { margin: 0; padding-left: 18px; }
+.bullets li { margin: 4px 0; }
+.ev { font-size: 11px; margin-left: 6px; }
+.ev a { margin-right: 4px; }
+.timeline { display: flex; height: 22px; border-radius: 6px; overflow: hidden; gap: 1px; background: var(--surface); }
+.timeline div { height: 100%; }
+
+form.stack { display: grid; gap: 12px; max-width: 620px; }
+form.stack label { display: grid; gap: 4px; font-size: 13px; color: var(--ink-2); }
+form.stack input, form.stack select, form.stack textarea { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); }
+.btn { background: linear-gradient(90deg, #3a2a8f, #1d5fb8); color: #fff; border: 0; border-radius: 10px; padding: 9px 18px; cursor: pointer; }
+.btn.secondary { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+.btn:disabled { opacity: .5; cursor: default; }
+.drop { border: 2px dashed #c9c3f2; border-radius: 12px; padding: 22px; text-align: center; background: #faf9ff; color: var(--ink-2); cursor: pointer; }
+.drop.over { background: #efeafd; border-color: var(--accent1); }
+.tree ul { list-style: none; padding-left: 20px; margin: 4px 0; border-left: 1px dashed var(--line); }
+.tree > ul { padding-left: 0; border: 0; }
+.tree li { margin: 4px 0; }
+.empty { padding: 30px; text-align: center; color: var(--ink-2); }
+.bar-inline { height: 8px; border-radius: 4px; background: var(--grid); position: relative; min-width: 80px; }
+.bar-inline span { position: absolute; top: 0; bottom: 0; border-radius: 4px; }
+
+/* static demo: hide controls that need the server */
+#retry, .viewas, .crumbs { display: none !important; }
+@media (max-width: 640px) {
+  .top { flex-wrap: wrap; gap: 8px; padding: 10px 14px; } #demoTabs a { padding: 6px 10px; font-size: 13px; }
+  .grid.two { grid-template-columns: minmax(0, 1fr); } .seg-row { grid-template-columns: 44px 1fr auto !important; }
+  .seg-row > :nth-child(3) { grid-column: 1 / -1; grid-row: 2; }
+}
+</style>
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="dot"></span>IndicMeet <b>Listening</b></div>
+    <nav id="demoTabs"><a href="#bengali">Bengali branch review</a><a href="#odia">Odia incentive briefing</a></nav>
+    <label class="viewas">View as
+      <select id="unitSelect" aria-label="View as unit"></select>
+    </label>
+  </header>
+  <main id="view" aria-live="polite"></main>
+  <div id="tooltip" role="tooltip" hidden></div>
+  <script>
+(() => {
+  const D = {"bbdd12b4098b40b2b01de1b3907383df": {"id": "bbdd12b4098b40b2b01de1b3907383df", "title": "Bengali branch review", "meeting_date": "2026-12-14", "status": "done", "stage": null, "error": null, "is_demo": false, "owner": {"id": "", "name": "Meeting host", "level": "demo"}, "chain": [], "duration_min": 8.6, "language": "bn", "sentiment": "neutral", "sentiment_score": 0.0, "uploaded_by": "demo", "sarvam_model": "saaras:v3", "llm_model": "openai/gpt-oss-120b", "insight": {"summary": "The meeting focused on recent account opening results, highlighting the need to boost smart, sure and health cover numbers while addressing performance gaps. Participants praised higher savings targets but expressed frustration over shortfalls and staff shortages, noting communication barriers and perceived lack of effort. Aggressive goals were set, including opening ten smart accounts today and increasing dispatches of savings and current accounts. Actions were assigned such as issuing an HR memo, improving monitoring, and scheduling a review next week with senior staff. Motivational clapping and encouragement were used to improve morale and drive performance.", "key_points": [{"text": "Target numbers for smart, sure and health covers were set (e.g., 25 each)", "ev": ["seg_000018", "seg_000022"]}, {"text": "Recent account opening counts were reported (savings and current accounts)", "ev": ["seg_000009", "seg_000011", "seg_000014"]}, {"text": "Need to improve performance and address staff shortages", "ev": ["seg_000060", "seg_000070"]}, {"text": "Motivational clapping and encouragement were used to boost morale", "ev": ["seg_000066", "seg_000067", "seg_000068"]}, {"text": "Current dispatches include 10 savings, 3 current, 4 MMCs", "ev": ["seg_000078"]}, {"text": "Decision to increase smart system usage", "ev": ["seg_000078", "seg_000079"]}, {"text": "Goal to open ten smart accounts today", "ev": ["seg_000084", "seg_000088"]}, {"text": "Next week’s review involving Person M and Person G", "ev": ["seg_000085"]}, {"text": "Criticism of branch staff performance", "ev": ["seg_000085", "seg_000086", "seg_000087"]}], "action_items": [{"task": "Issue HR memo to designated persons", "ev": ["seg_000030"], "owner": null, "due": null}, {"task": "Explain calculation of cover numbers at night", "ev": ["seg_000045"], "owner": null, "due": null}, {"task": "Call supervisor every hour if targets not met", "ev": ["seg_000024"], "owner": null, "due": null}, {"task": "Spread information and ensure tasks are completed at the branch", "ev": ["seg_000025"], "owner": null, "due": null}, {"task": "Open ten smart accounts today", "ev": ["seg_000088"], "owner": null, "due": null}, {"task": "Conduct next week's review with Person M and Person G", "ev": ["seg_000085"], "owner": "Person M", "due": null}], "issues": [{"issue": "Frustration over lower than expected account openings", "ev": ["seg_000012"]}, {"issue": "Staff availability and performance concerns", "ev": ["seg_000060", "seg_000070"]}, {"issue": "Communication barriers due to language", "ev": ["seg_000071"]}, {"issue": "Perceived lack of effort from some members", "ev": ["seg_000072", "seg_000076", "seg_000077"]}, {"issue": "Branch staff not opening accounts effectively", "ev": ["seg_000087"]}, {"issue": "General staff laziness and poor performance", "ev": ["seg_000085", "seg_000086"]}], "sentiment_label": "neutral", "sentiment_score": 0.0, "warnings": [], "counts": {"positive": 6, "neutral": 76, "negative": 6}}, "segments": [{"segment_id": "seg_000001", "start": 5.79, "end": 13.65, "speaker": "SPEAKER_00", "text": "Person A! 12 smart accounts, 10 sure covers, 10 health covers. I said it in Bengali.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000002", "start": 14.95, "end": 16.19, "speaker": "SPEAKER_01", "text": "Where is it?", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000003", "start": 20.47, "end": 30.61, "speaker": "SPEAKER_00", "text": "Person B, Person B, I am telling you something. I will give you the next 20 days at Branch 4. Person B, show the picture, show the news. Show the news!", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000004", "start": 31.03, "end": 32.65, "speaker": "SPEAKER_02", "text": "Is it there?", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000005", "start": 33.57, "end": 34.89, "speaker": "SPEAKER_00", "text": "I can't see. Talk.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000006", "start": 36.51, "end": 37.27, "speaker": "SPEAKER_02", "text": "Yes, speaking, boss.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000007", "start": 37.95, "end": 40.41, "speaker": "SPEAKER_00", "text": "Next 20 days, I will give it to you and two RBHs.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000008", "start": 41.55, "end": 48.97, "speaker": "SPEAKER_00", "text": "I have given enough time there, I have been made to understand enough. Tell me, how many savings accounts and how many current accounts have you opened in the last 2 days? Tell me.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000009", "start": 50.17, "end": 53.23, "speaker": "SPEAKER_02", "text": "On the 8th, 10 savings accounts were opened, and two current accounts were opened.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000010", "start": 53.93, "end": 54.37, "speaker": "SPEAKER_00", "text": "Okay", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000011", "start": 58.45, "end": 64.79, "speaker": "SPEAKER_02", "text": "And on the 9th, until now, five savings, one current, fifteen.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000012", "start": 64.79, "end": 73.39, "speaker": "SPEAKER_00", "text": "What did you say? I have sent 15, 15 savings accounts. Why are five opening? What did you think of me? Did you think I was a C?", "quality": "accepted", "reasons": [], "sentiment": "negative"}, {"segment_id": "seg_000013", "start": 66.25, "end": 66.89, "speaker": "SPEAKER_03", "text": "Yes sir", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000014", "start": 74.65, "end": 75.59, "speaker": "SPEAKER_02", "text": "Seventy.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000015", "start": 74.67, "end": 75.97, "speaker": "SPEAKER_00", "text": "What are you saying to me?", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000016", "start": 76.51, "end": 78.99, "speaker": "SPEAKER_02", "text": "I have dispatched 78.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000017", "start": 80.63, "end": 81.49, "speaker": "SPEAKER_00", "text": "Person P", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000018", "start": 86.99, "end": 93.71, "speaker": "SPEAKER_00", "text": "Today, 25 smart workers, 25 sure covers, 25 health covers. Hey Person C, write. What were you saying to whom?", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000019", "start": 96.11, "end": 96.99, "speaker": "SPEAKER_03", "text": "Yes, sir.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000020", "start": 99.65, "end": 104.15, "speaker": "SPEAKER_00", "text": "Hey, 20 minutes. 17, 17 SB. Shut up.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000021", "start": 100.13, "end": 103.61, "speaker": "SPEAKER_02", "text": "Seventeen, seventeen SB.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000022", "start": 109.05, "end": 113.89, "speaker": "SPEAKER_00", "text": "25 smart workers, 25 sure cover, 25 health cover. Understood?", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000023", "start": 115.09, "end": 115.59, "speaker": "SPEAKER_02", "text": "Yes, boss.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000024", "start": 115.83, "end": 121.41, "speaker": "SPEAKER_00", "text": "If you can't, call me every hour. Person D, Person A, and Person B.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000025", "start": 122.75, "end": 124.55, "speaker": "SPEAKER_00", "text": "I will spread it, I will go and get it done there.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000026", "start": 130.41, "end": 131.09, "speaker": "SPEAKER_00", "text": "Person O", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000027", "start": 132.67, "end": 136.09, "speaker": "SPEAKER_02", "text": "Sir, on the 8th, 5:00 PM.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000028", "start": 134.67, "end": 137.19, "speaker": "SPEAKER_00", "text": "Hey, take it out.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000029", "start": 139.71, "end": 142.79, "speaker": "SPEAKER_00", "text": "For you, my CPI score is 77.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000030", "start": 143.97, "end": 146.27, "speaker": "SPEAKER_00", "text": "Today I will issue HR Memo to you and Person E.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000031", "start": 150.79, "end": 163.45, "speaker": "SPEAKER_00", "text": "Person F has blessed, the account has been opened in your branch. What have you done? Mama, what have you done, Mama? Huh? How long will it go on in the air? Air is air.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000032", "start": 170.15, "end": 177.23, "speaker": "SPEAKER_00", "text": "Branch 1. Yes? We had 30 savings until yesterday. What are you guys trying to do? What have you guys thought?", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000033", "start": 172.91, "end": 174.99, "speaker": "SPEAKER_04", "text": "We have had thirty savings till yesterday.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000034", "start": 179.53, "end": 184.75, "speaker": "SPEAKER_00", "text": "What have you been thinking, tell me? You have been continuously with me for the last four or five days, haven't you seen what's happening?", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000035", "start": 185.95, "end": 190.13, "speaker": "SPEAKER_04", "text": "Today everyone decided that we will open 20 savings accounts, and we are doing everything smartly.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000036", "start": 190.71, "end": 203.89, "speaker": "SPEAKER_00", "text": "That's great. I am at 30, will do 50. I have gained confidence. That's great. Thank you. I need confidence. I want to talk to someone who has no confidence, no strength. Okay. What about sure cover, health cover, Person C, look here.", "quality": "accepted", "reasons": [], "sentiment": "positive"}, {"segment_id": "seg_000037", "start": 191.33, "end": 193.41, "speaker": "SPEAKER_04", "text": "I am at 30, I will do 50.", "quality": "accepted", "reasons": [], "sentiment": "positive"}, {"segment_id": "seg_000038", "start": 204.77, "end": 212.63, "speaker": "SPEAKER_04", "text": "In Sure Cover Health Cover, we have only four health covers. Today, everyone will do it individually. So, everyone will be active in Health Cover and Sure Cover.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000039", "start": 212.13, "end": 214.81, "speaker": "SPEAKER_00", "text": "Otherwise, you guys take your own health cover today.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000040", "start": 216.69, "end": 217.89, "speaker": "SPEAKER_00", "text": "Take your own health cover.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000041", "start": 218.81, "end": 220.79, "speaker": "SPEAKER_04", "text": "No, no, everyone will do it today.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000042", "start": 219.77, "end": 227.17, "speaker": "SPEAKER_00", "text": "When you walk in the sun on the streets, there won't be AC rooms or chairs. You don't have to walk on the streets in the sun; you'll need a health cover in this heat.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000043", "start": 229.19, "end": 230.25, "speaker": "SPEAKER_04", "text": "I am outside.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000044", "start": 231.17, "end": 240.37, "speaker": "SPEAKER_00", "text": "That's the point. The cluster head, branch manager, everyone outside is taking in the AC air, right? I'll install an AC on each back, completely. It will give air to the base of the ears.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000045", "start": 246.45, "end": 251.65, "speaker": "SPEAKER_00", "text": "15 sure covers, 15 health covers, 20 smart ones, whatever you said, you will explain the calculation at night.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000046", "start": 253.89, "end": 255.67, "speaker": "SPEAKER_00", "text": "Yeah. Yeah.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000047", "start": 260.21, "end": 260.75, "speaker": "SPEAKER_00", "text": "Big", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000048", "start": 263.23, "end": 275.41, "speaker": "SPEAKER_00", "text": "Now, both of you unmute. Branch 2 Person G and Branch 3 Person G and Person H, you have logged in from Person I. Unmute.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000049", "start": 275.61, "end": 276.59, "speaker": "SPEAKER_02", "text": "Greetings, greetings.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000050", "start": 278.15, "end": 278.51, "speaker": "SPEAKER_00", "text": "Welcome.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000051", "start": 279.61, "end": 283.09, "speaker": "SPEAKER_00", "text": "You have a savings account.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000052", "start": 284.33, "end": 287.57, "speaker": "SPEAKER_05", "text": "Sir, I have three savings in two days and two current ones.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000053", "start": 287.69, "end": 288.21, "speaker": "SPEAKER_04", "text": "What is it?", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000054", "start": 288.37, "end": 290.47, "speaker": "SPEAKER_00", "text": "Two savings and two cash.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000055", "start": 289.91, "end": 292.87, "speaker": "SPEAKER_05", "text": "Three savings and two current ones, sir.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000056", "start": 293.57, "end": 296.71, "speaker": "SPEAKER_00", "text": "Did it come in double figures after adding?", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000057", "start": 298.39, "end": 299.77, "speaker": "SPEAKER_00", "text": "Is Person G double-figured?", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000058", "start": 299.29, "end": 306.33, "speaker": "SPEAKER_03", "text": "No sir, six, six savings happened. Six savings happened, four current ones, total 10 cash, 1.25 average.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000059", "start": 310.93, "end": 315.65, "speaker": "SPEAKER_00", "text": "In 10 days, 10 have gone into double figures. I thought it wouldn't go into double figures at all.", "quality": "accepted", "reasons": [], "sentiment": "positive"}, {"segment_id": "seg_000060", "start": 315.77, "end": 343.79, "speaker": "SPEAKER_00", "text": "What do you think needs to be done there now? Studio fashion. A studio. Otherwise, Reliance Trends. Okay? T-shirts, shirts, pajamas, Punjabi suits need to be given away. We made it with so much effort, didn't we? It needs to be given away on rent now. More income will come from opening your branch than what you are doing there. A drama is going on, isn't it? A drama is going on. Where is your staff? Let me see, call them a bit. I will kick you out from here.", "quality": "accepted", "reasons": [], "sentiment": "negative"}, {"segment_id": "seg_000061", "start": 328.31, "end": 328.95, "speaker": "SPEAKER_01", "text": "Punjabi", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000062", "start": 345.85, "end": 353.27, "speaker": "SPEAKER_00", "text": "You are the only person who doesn't want to develop from last year. I am telling you clearly. This will come in the mail a little later.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000063", "start": 357.33, "end": 360.97, "speaker": "SPEAKER_00", "text": "How much is it, Person C? How many did he get? Did Person H get double figures?", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000064", "start": 362.35, "end": 367.55, "speaker": "SPEAKER_03", "text": "Sir, there were 6 savings, 1 correct. Total 7 correct, 0.88 average.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000065", "start": 362.43, "end": 365.41, "speaker": "SPEAKER_01", "text": "Six savings equals one card. Total seven cards.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000066", "start": 373.31, "end": 381.95, "speaker": "SPEAKER_00", "text": "Person J, clap your hands. Clap, raise your hands. Clap for yourself. Clap for yourself. Everybody clap for yourself. Clap. Clap.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000067", "start": 383.65, "end": 387.01, "speaker": "SPEAKER_00", "text": "Everybody Person H clap! Clap!", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000068", "start": 386.89, "end": 387.41, "speaker": "SPEAKER_01", "text": "Ready sir", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000069", "start": 388.39, "end": 398.23, "speaker": "SPEAKER_00", "text": "Clap! Clap hard. Hey Person K, clap. Clap, clap. Hey Person K, why aren't you clapping? Do it, okay? Do the clapping. Clap, Person K. Do the clapping.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000070", "start": 397.87, "end": 402.01, "speaker": "SPEAKER_01", "text": "Yes, this is really bad. So this cap is for bad performance.", "quality": "accepted", "reasons": [], "sentiment": "negative"}, {"segment_id": "seg_000071", "start": 404.45, "end": 407.51, "speaker": "SPEAKER_00", "text": "I speak uneducated Bengali, still they don't understand, is it?", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000072", "start": 410.83, "end": 414.61, "speaker": "SPEAKER_00", "text": "If you can't, then leave it, Person H. Why are you holding a chair?", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000073", "start": 416.03, "end": 417.49, "speaker": "SPEAKER_00", "text": "Hold the chair, Person H.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000074", "start": 418.59, "end": 422.13, "speaker": "SPEAKER_00", "text": "Didn't I make a historical mistake? Person L, why are you hiding your face? Show your face!", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000075", "start": 424.39, "end": 426.97, "speaker": "SPEAKER_00", "text": "Why are you hiding your face? Come during the day.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000076", "start": 428.73, "end": 431.73, "speaker": "SPEAKER_00", "text": "All uncivilized talk. Shameless.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000077", "start": 432.97, "end": 435.49, "speaker": "SPEAKER_00", "text": "No shame, come home every day with a fine.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000078", "start": 440.41, "end": 451.65, "speaker": "SPEAKER_02", "text": "Sir, till today we have 10 savings and 3 current dispatches, which include 4 MMCs. And we have decided today, sir, that we will do even more with smart systems.", "quality": "accepted", "reasons": [], "sentiment": "positive"}, {"segment_id": "seg_000079", "start": 448.53, "end": 453.47, "speaker": "SPEAKER_00", "text": "Sir, I have decided today that I will do even more, sir, with smartness. I will dance with dispatch.", "quality": "accepted", "reasons": [], "sentiment": "positive"}, {"segment_id": "seg_000080", "start": 454.83, "end": 456.57, "speaker": "SPEAKER_00", "text": "Will I dance with the best match?", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000081", "start": 459.11, "end": 459.85, "speaker": "SPEAKER_00", "text": "Joker.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000082", "start": 467.51, "end": 471.35, "speaker": "SPEAKER_00", "text": "Either you perform Person H or you perish.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000083", "start": 471.43, "end": 471.97, "speaker": "SPEAKER_01", "text": "Yes sir", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000084", "start": 472.79, "end": 477.39, "speaker": "SPEAKER_00", "text": "Today I want ten saving smart accounts. You get it done for your team.", "quality": "accepted", "reasons": [], "sentiment": "positive"}, {"segment_id": "seg_000085", "start": 479.47, "end": 493.53, "speaker": "SPEAKER_00", "text": "Person M will catch you and Person G in next week's review. He will tear you apart and leave his job in a day and run away. Today I am shouting to save you. Your branch, all these Person K, Person K are cartoons, you lazy bum.", "quality": "accepted", "reasons": [], "sentiment": "negative"}, {"segment_id": "seg_000086", "start": 495.17, "end": 503.03, "speaker": "SPEAKER_00", "text": "And that bearded guy at your branch, the one who roams the streets, drives around in half pants, I'll get him to take out the picture.", "quality": "accepted", "reasons": [], "sentiment": "negative"}, {"segment_id": "seg_000087", "start": 504.43, "end": 508.17, "speaker": "SPEAKER_00", "text": "Person N is wandering around with a stutter in his eyes, unable to open an account.", "quality": "accepted", "reasons": [], "sentiment": "negative"}, {"segment_id": "seg_000088", "start": 510.75, "end": 513.59, "speaker": "SPEAKER_00", "text": "Will open 10 smart accounts today.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}], "terms": [{"term": "savings", "count": 16, "positive": 1, "negative": 1}, {"term": "clap", "count": 15, "positive": 0, "negative": 0}, {"term": "cover", "count": 11, "positive": 2, "negative": 0}, {"term": "health", "count": 11, "positive": 1, "negative": 0}, {"term": "accounts", "count": 9, "positive": 1, "negative": 1}, {"term": "covers", "count": 7, "positive": 0, "negative": 0}, {"term": "current", "count": 7, "positive": 1, "negative": 0}, {"term": "smart", "count": 7, "positive": 2, "negative": 0}, {"term": "air", "count": 5, "positive": 0, "negative": 0}, {"term": "branch", "count": 5, "positive": 0, "negative": 3}, {"term": "done", "count": 5, "positive": 1, "negative": 1}, {"term": "hey", "count": 5, "positive": 0, "negative": 0}, {"term": "double", "count": 4, "positive": 2, "negative": 0}, {"term": "figures", "count": 4, "positive": 2, "negative": 0}, {"term": "ones", "count": 4, "positive": 0, "negative": 0}, {"term": "opened", "count": 4, "positive": 0, "negative": 0}, {"term": "show", "count": 4, "positive": 0, "negative": 0}, {"term": "six", "count": 4, "positive": 0, "negative": 0}, {"term": "account", "count": 3, "positive": 0, "negative": 1}, {"term": "away", "count": 3, "positive": 0, "negative": 3}, {"term": "clapping", "count": 3, "positive": 0, "negative": 0}, {"term": "confidence", "count": 3, "positive": 3, "negative": 0}, {"term": "decided", "count": 3, "positive": 2, "negative": 0}, {"term": "face", "count": 3, "positive": 0, "negative": 0}, {"term": "open", "count": 3, "positive": 0, "negative": 1}, {"term": "streets", "count": 3, "positive": 0, "negative": 1}, {"term": "total", "count": 3, "positive": 0, "negative": 0}, {"term": "average", "count": 2, "positive": 0, "negative": 0}, {"term": "bengali", "count": 2, "positive": 0, "negative": 0}, {"term": "boss", "count": 2, "positive": 0, "negative": 0}, {"term": "cash", "count": 2, "positive": 0, "negative": 0}, {"term": "drama", "count": 2, "positive": 0, "negative": 2}, {"term": "enough", "count": 2, "positive": 0, "negative": 0}, {"term": "greetings", "count": 2, "positive": 0, "negative": 0}, {"term": "happened", "count": 2, "positive": 0, "negative": 0}, {"term": "mama", "count": 2, "positive": 0, "negative": 0}, {"term": "needs", "count": 2, "positive": 0, "negative": 2}, {"term": "news", "count": 2, "positive": 0, "negative": 0}, {"term": "opening", "count": 2, "positive": 0, "negative": 2}, {"term": "otherwise", "count": 2, "positive": 0, "negative": 1}, {"term": "outside", "count": 2, "positive": 0, "negative": 0}, {"term": "picture", "count": 2, "positive": 0, "negative": 1}, {"term": "punjabi", "count": 2, "positive": 0, "negative": 1}, {"term": "saying", "count": 2, "positive": 0, "negative": 0}, {"term": "seventeen", "count": 2, "positive": 0, "negative": 0}, {"term": "studio", "count": 2, "positive": 0, "negative": 2}, {"term": "sun", "count": 2, "positive": 0, "negative": 0}, {"term": "thought", "count": 2, "positive": 1, "negative": 0}, {"term": "understand", "count": 2, "positive": 0, "negative": 0}, {"term": "unmute", "count": 2, "positive": 0, "negative": 0}, {"term": "walk", "count": 2, "positive": 0, "negative": 0}, {"term": "workers", "count": 2, "positive": 0, "negative": 0}, {"term": "yesterday", "count": 2, "positive": 0, "negative": 0}], "topics": [{"topic": "Current Account", "kind": "product", "mentions": 3, "sentiment": "neutral", "ev": ["seg_000009", "seg_000011", "seg_000058"]}, {"topic": "Savings Account", "kind": "product", "mentions": 3, "sentiment": "neutral", "ev": ["seg_000009", "seg_000011", "seg_000058"]}, {"topic": "smart accounts", "kind": "product", "mentions": 3, "sentiment": "positive", "ev": ["seg_000078", "seg_000079", "seg_000084"]}, {"topic": "Health Cover", "kind": "product", "mentions": 2, "sentiment": "positive", "ev": ["seg_000018", "seg_000022"]}, {"topic": "Smart Cover", "kind": "product", "mentions": 2, "sentiment": "positive", "ev": ["seg_000018", "seg_000022"]}, {"topic": "Sure Cover", "kind": "product", "mentions": 2, "sentiment": "positive", "ev": ["seg_000018", "seg_000022"]}, {"topic": "savings", "kind": "product", "mentions": 2, "sentiment": "positive", "ev": ["seg_000078", "seg_000084"]}, {"topic": "MMC", "kind": "product", "mentions": 1, "sentiment": "neutral", "ev": ["seg_000078"]}, {"topic": "Studio Fashion", "kind": "product", "mentions": 1, "sentiment": "negative", "ev": ["seg_000060"]}]}, "3973d3a4822b4e8f98bc2c3a3a9bdb1d": {"id": "3973d3a4822b4e8f98bc2c3a3a9bdb1d", "title": "Odia incentive briefing", "meeting_date": "2026-12-14", "status": "done", "stage": null, "error": null, "is_demo": false, "owner": {"id": "", "name": "Meeting host", "level": "demo"}, "chain": [], "duration_min": 10.4, "language": "or", "sentiment": "neutral", "sentiment_score": -0.053, "uploaded_by": "demo", "sarvam_model": "saaras:v3", "llm_model": "openai/gpt-oss-120b", "insight": {"summary": "The team established a brief daily virtual meeting at 9 AM and outlined a top‑up incentive that scales with performance, requiring 45% billing by the 14th to qualify. Completion of the tertiary core work is mandatory by the 25th, with no relief offered this month, and the tertiary eco task must also be finished by that date. Concerns were raised about delayed incentive payments, loss of Eco Paint units, and unfinished LMS modules, prompting actions to confirm incentive details, send revised payments, and finish the LMS module today. A phasing plan will be provided by mid‑afternoon to support the 14th deadline, and Person A will inform Person B of the next steps.", "key_points": [{"text": "Daily 10‑15 minute virtual meeting at 9 AM", "ev": ["seg_000001", "seg_000002"]}, {"text": "Top‑up incentive amounts increase with higher value achievement", "ev": ["seg_000005", "seg_000007", "seg_000008"]}, {"text": "Eligibility requires 45% billing by the 14th", "ev": ["seg_000009", "seg_000025", "seg_000026"]}, {"text": "Tertiary core must be completed by the 25th, no relief this month", "ev": ["seg_000028", "seg_000030"]}, {"text": "Achieve 45% target by the 14th", "ev": ["seg_000035", "seg_000047"]}, {"text": "Complete tertiary eco by the 25th", "ev": ["seg_000034", "seg_000047"]}, {"text": "Top‑up incentive rates (110% → ₹3000, up to ₹13,500)", "ev": ["seg_000036", "seg_000044"]}, {"text": "Revised incentive for last month pending", "ev": ["seg_000041", "seg_000042"]}, {"text": "LMS module completion required today", "ev": ["seg_000050", "seg_000051"]}], "action_items": [{"task": "Confirm incentive details for those not meeting 45% billing", "ev": ["seg_000027"], "owner": null, "due": "within half an hour"}, {"task": "Complete tertiary core work by 25th", "ev": ["seg_000028"], "owner": null, "due": null}, {"task": "Provide phasing plan by 4‑5 o’clock for the 14th deadline", "ev": ["seg_000037"], "owner": null, "due": null}, {"task": "Send revised incentive for the first month today", "ev": ["seg_000042"], "owner": null, "due": null}, {"task": "Complete LMS module within today (≈10 minutes)", "ev": ["seg_000051"], "owner": null, "due": null}, {"task": "Person A to inform Person B", "ev": ["seg_000053"], "owner": null, "due": null}], "issues": [{"issue": "No relief for tertiary core this month", "ev": ["seg_000028"]}, {"issue": "Mobile connection problems causing misunderstanding", "ev": ["seg_000019"]}, {"issue": "Revised incentive not yet sent for last month", "ev": ["seg_000041"]}, {"issue": "Loss of four Eco Paints units", "ev": ["seg_000048"]}, {"issue": "LMS module 100% completion still pending", "ev": ["seg_000050"]}, {"issue": "Potential reduction of 100% incentive if targets not met", "ev": ["seg_000049"]}], "sentiment_label": "neutral", "sentiment_score": -0.053, "warnings": ["issues_unsupported_number"], "counts": {"positive": 3, "neutral": 48, "negative": 6}}, "segments": [{"segment_id": "seg_000001", "start": 0.01, "end": 23.84, "speaker": "SPEAKER_00", "text": "Give them the message of whatever discussion we have. The main agenda of the discussion is, first, this virtual meeting of ours will run every morning. Okay? I will share a link like this for 15-20 minutes. Okay? We will start from 9:00 AM. Starting from 9:00 AM, we will have a 10-15 minute discussion. It will run every day because this is for you.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000002", "start": 23.84, "end": 47.67, "speaker": "SPEAKER_00", "text": "There is nothing for us, it is only for us. The virtual meeting that we are doing for the CSC people, it is not available to everyone, that's why the company has started a virtual meeting on WhatsApp itself. It has started from today, but we are doing it from today. Okay. So, every day in the morning, brother, everyone should be a little active, whoever has an issue, join and tell me.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000003", "start": 48.75, "end": 64.35, "speaker": "SPEAKER_00", "text": "Sort out, like Person B was having issues, so whoever was having issues, they will tell me. I will sort out their issues, whoever has issues. Okay? So, the first thing is, you must have seen a photo yesterday. Top of incentive.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000004", "start": 65.33, "end": 69.67, "speaker": "SPEAKER_00", "text": "Is everyone okay? Does anyone have any doubts regarding the top-up incentive?", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000005", "start": 72.61, "end": 90.35, "speaker": "SPEAKER_00", "text": "So, let me tell you what the top-up incentive is, in your value, okay? How much money was there before? If you are achieving 100%, then we had ₹2400, okay? At 105, it was ₹3200, okay? And at 110, it was ₹4500.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000006", "start": 83.51, "end": 84.23, "speaker": "SPEAKER_01", "text": "Okay.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000007", "start": 90.47, "end": 112.23, "speaker": "SPEAKER_00", "text": "Okay. So now that is for this month. That is being given to you as a top-up incentive only in value, whatever is in the parameter is as it is in the parameter. There are no changes in the parameter. Whatever is in the value, so what is in the value is that if we are achieving 100% value, then we will get ₹4400, meaning there is a ₹2000 top-up incentive.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000008", "start": 112.23, "end": 133.98, "speaker": "SPEAKER_00", "text": "Similarly, if we do 105, then instead of 3200, we will get 5700, which means there is a top-up incentive of ₹2500. Similarly, if we do 110, then instead of 4500, we will get how much? ₹7500, which means there is a top-up incentive of ₹3000. This is only in value. Okay, what is the criteria for this?", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000009", "start": 133.98, "end": 155.73, "speaker": "SPEAKER_00", "text": "You need to do billing within the 14th, which is phasing. Okay. That means you will get two incentives in phasing. One is that you will get your phasing incentive, which you have. You will get that. Secondly, if you do 45% by the 14th, then you will be eligible to get this top-up incentive. Otherwise, you will get it as an old incentive, as a structure.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000010", "start": 142.31, "end": 143.05, "speaker": "SPEAKER_01", "text": "The one that is.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000011", "start": 157.59, "end": 158.65, "speaker": "SPEAKER_00", "text": "Is everyone clear?", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000012", "start": 159.71, "end": 166.95, "speaker": "SPEAKER_00", "text": "Yes, yes sir. If anyone has a doubt, raise your hand. There is a raise hand option below. Raise your hand if anyone has a doubt.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000013", "start": 168.79, "end": 169.81, "speaker": "SPEAKER_00", "text": "Person A, did you understand?", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000014", "start": 172.53, "end": 174.81, "speaker": "SPEAKER_01", "text": "And another one, sir, is written as ₹750.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000015", "start": 175.19, "end": 178.45, "speaker": "SPEAKER_00", "text": "Unmute, unmute, Person A. Yes, I didn't understand.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000016", "start": 176.19, "end": 176.59, "speaker": "SPEAKER_02", "text": "Yes", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000017", "start": 178.11, "end": 182.37, "speaker": "SPEAKER_02", "text": "Hey, hey, hey, this is not working. What are you doing now?", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000018", "start": 183.11, "end": 183.87, "speaker": "SPEAKER_00", "text": "What happened?", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000019", "start": 185.13, "end": 188.05, "speaker": "SPEAKER_02", "text": "I don't understand what you were saying, the mobile was hanging.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000020", "start": 188.65, "end": 210.59, "speaker": "SPEAKER_00", "text": "Mobile language, okay, I'll explain it again. So, in your Durga Puja, a top-up incentive has come. Okay, what is the top-up incentive for? It's only value, value criteria. Okay, only value criteria, whatever is in the parameter is as it is. Just like the money was being made, it's like that, only in the value criteria, in the value part, you have a top-up incentive. What is the top-up incentive?", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000021", "start": 210.59, "end": 232.52, "speaker": "SPEAKER_00", "text": "Earlier, when we were doing 100% in value, how much money were we getting? We were getting ₹2400. In 105, we were getting ₹3200, and in 110, we were getting ₹4500. Okay, so now the new incentive criteria for this month, when we do 100% value, instead of ₹2400, how much money will we get? ₹4400, meaning a top-up incentive of ₹2000.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000022", "start": 232.52, "end": 254.45, "speaker": "SPEAKER_00", "text": "If you do 100%, then in 105, instead of 3200, how much will we get? It's 4400, meaning there is a top-up incentive of ₹2500. Similarly, in your 110, we were getting ₹4500 before, so now how much will we get? If we do 110, we will get ₹7500. The top-up incentive is ₹3000. Okay. Did everyone understand up to this point?", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000023", "start": 256.67, "end": 257.63, "speaker": "SPEAKER_01", "text": "Yes, yes, yes.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000024", "start": 256.89, "end": 257.63, "speaker": "SPEAKER_02", "text": "Yes, yes.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000025", "start": 258.61, "end": 270.99, "speaker": "SPEAKER_00", "text": "If we want to do this, what do we need to do? We need to do 45% billing by the 14th. If we can do this, 45% billing by the 14th, then we will be eligible to get the top-up incentive.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000026", "start": 271.87, "end": 289.1, "speaker": "SPEAKER_00", "text": "Okay? Did you understand? Otherwise, if we don't do 45%, then we will only get the current incentive slab that is in the value. So, I will confirm that to you again. If we don't do 45%, then I will confirm again whether we will get current or not. But until now, know that", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000027", "start": 289.1, "end": 306.33, "speaker": "SPEAKER_00", "text": "If we don't do it within the 45% period, then in the value, whatever current incentive slab we have, we will get incentive in that incentive slab. I will confirm that to you again within half an hour. First thing, second thing is, brother, we have to do tertiary eco, last month tertiary eco company.", "quality": "accepted", "reasons": [], "sentiment": "negative"}, {"segment_id": "seg_000028", "start": 307.31, "end": 324.63, "speaker": "SPEAKER_00", "text": "And it was left, or the tertiary core, which was not even happening, their incentive has also been created. Okay, but this month the company will not give any relief in the tertiary core. So for that, brother, don't keep the last moment's rush for the tertiary core. Okay. Tertiary core, brother, complete it by the 25th.", "quality": "accepted", "reasons": [], "sentiment": "negative"}, {"segment_id": "seg_000029", "start": 325.89, "end": 339.45, "speaker": "SPEAKER_00", "text": "Then keep it, it's a matter of course. Because you also have a Puja holiday. I mean, officially we have one day of Puja holiday. That is Monday, meaning the 19th. Okay. But unofficially, I also know that you all will stay on holiday for many days.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000030", "start": 340.53, "end": 353.87, "speaker": "SPEAKER_00", "text": "Okay, so whatever you are doing, complete the tertiary. Don't do tertiary. First, this top-up incentive that is there, you won't even get the top-up incentive. Along with that, you won't be eligible to get any incentive, meaning any incentive.", "quality": "accepted", "reasons": [], "sentiment": "negative"}, {"segment_id": "seg_000031", "start": 356.17, "end": 361.63, "speaker": "SPEAKER_00", "text": "So that's why I'm saying, whether it's to get a top-up incentive or whatever incentive you have.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000032", "start": 399.53, "end": 400.85, "speaker": "SPEAKER_01", "text": "It seems like the teacher's house has been muted.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000033", "start": 405.55, "end": 407.19, "speaker": "SPEAKER_00", "text": "No, mine is not muted, mine is unmuted.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000034", "start": 408.51, "end": 419.85, "speaker": "SPEAKER_00", "text": "We are meeting, that's fine. So, for that, tertiary eco brothers, complete the tertiary eco by the 25th. Okay. Don't take more time than that, don't keep the last time's rush to do tertiary eco.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000035", "start": 420.99, "end": 433.25, "speaker": "SPEAKER_00", "text": "Okay? So, these two criteria, you remember the criteria of these two, I mean, of the top-up incentive, what are they? Within the 14th, do 45% and do tertiary eco.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000036", "start": 434.53, "end": 460.91, "speaker": "SPEAKER_00", "text": "Okay. So, drive accordingly, how to make it 45% within the date. And a good incentive is being given by the top-up incentive company. If you do 110%, you have a top-up incentive of 3000 rupees. If a child easily does all 110%, then they will earn an incentive of 13500 rupees. And if they make the value 100% and the parameter also 100, then they can earn an incentive of up to 11500.", "quality": "accepted", "reasons": [], "sentiment": "positive"}, {"segment_id": "seg_000037", "start": 462.93, "end": 482.27, "speaker": "SPEAKER_00", "text": "Okay, so I will take the phasing plan from you guys around 4 or 5 o'clock, until the 14th. Brothers, keep the plan ready. Okay? So, I will call you individually or in a group and take the plan. Your phasing plan, the 14th phasing plan.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000038", "start": 483.47, "end": 489.23, "speaker": "SPEAKER_00", "text": "Does anyone else have any doubts? If you have doubts, raise your hand and ask. Otherwise, we will close the meeting.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000039", "start": 490.95, "end": 493.07, "speaker": "SPEAKER_01", "text": "Sir, the revised schedule of the previous year.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000040", "start": 493.99, "end": 494.47, "speaker": "SPEAKER_00", "text": "What?", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000041", "start": 494.49, "end": 498.61, "speaker": "SPEAKER_01", "text": "Sir, the revised incentive for last month has not been sent yet.", "quality": "accepted", "reasons": [], "sentiment": "negative"}, {"segment_id": "seg_000042", "start": 498.25, "end": 506.95, "speaker": "SPEAKER_00", "text": "The revised incentive for the first month has been released, and I am sending it today. As per the revised incentive, you will receive whatever you were supposed to get.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000043", "start": 503.85, "end": 504.45, "speaker": "SPEAKER_01", "text": "Yes, yes.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000044", "start": 507.75, "end": 513.01, "speaker": "SPEAKER_00", "text": "Just like there was an extra incentive at 110%, or at 105, or at 100, similarly, you will get an extra incentive as well.", "quality": "accepted", "reasons": [], "sentiment": "positive"}, {"segment_id": "seg_000045", "start": 508.01, "end": 508.45, "speaker": "SPEAKER_01", "text": "Yes", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000046", "start": 514.09, "end": 530.25, "speaker": "SPEAKER_00", "text": "Okay, and I am telling everyone else, brothers, the company is running an incentive because there is a puja. Don't run an incentive next month. Next month, whatever incentive you had before, it will continue the same way. So, there is an incentive, brothers, take the incentive. Okay, ₹3000 is not a small amount.", "quality": "accepted", "reasons": [], "sentiment": "positive"}, {"segment_id": "seg_000047", "start": 530.37, "end": 553.65, "speaker": "SPEAKER_00", "text": "₹3000 is not a small amount. Okay. So first, brother, look at two things. First, complete 45% on the 14th. Second thing, brother, complete the tertiary eco by the 25th. Especially Person C, those who did it last month, Person C, Person D. Okay. These are brother Person E, Person F. Okay. These are brother Person E also possible.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000048", "start": 554.71, "end": 566.55, "speaker": "SPEAKER_00", "text": "Okay, and someone, someone had a loss of four Eco Paints, it was a boiler percentage, right? No, no, it's okay. So, those who missed the tertiary in the last month, the company gave it in the last month, but the company won't give it this month.", "quality": "accepted", "reasons": [], "sentiment": "negative"}, {"segment_id": "seg_000049", "start": 568.15, "end": 576.73, "speaker": "SPEAKER_00", "text": "Okay, so accordingly, brothers, take action, create your own action plans. By doing so, brothers, the incentive, like my team, 100% incentive will be reduced.", "quality": "accepted", "reasons": [], "sentiment": "negative"}, {"segment_id": "seg_000050", "start": 578.21, "end": 586.05, "speaker": "SPEAKER_00", "text": "And get me, and you guys, brother, this sir, the LMS module, even after so much follow-up, my 100% LMS module completion hasn't happened.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000051", "start": 587.11, "end": 594.37, "speaker": "SPEAKER_00", "text": "I am sending it today, some are not complete yet, kindly complete it within today. It will take a maximum of 10 minutes.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000052", "start": 587.53, "end": 588.63, "speaker": "SPEAKER_01", "text": "Our YouTube channel", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000053", "start": 596.93, "end": 608.01, "speaker": "SPEAKER_00", "text": "Okay. Let's end the meeting, brothers. Whoever has any doubts, plan accordingly and call me. Person A, please inform Person B. I will tell Person B, or you can inform Person B. Okay.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000054", "start": 609.43, "end": 610.61, "speaker": "SPEAKER_02", "text": "Yes, yes sir, okay.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000055", "start": 611.05, "end": 614.61, "speaker": "SPEAKER_00", "text": "Okay, bye bye. Does anyone else have anything to say or should we close?", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000056", "start": 616.85, "end": 618.17, "speaker": "SPEAKER_02", "text": "Yes sir, close. Yes sir, close.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}, {"segment_id": "seg_000057", "start": 618.35, "end": 619.03, "speaker": "SPEAKER_00", "text": "Okay, bye.", "quality": "accepted", "reasons": [], "sentiment": "neutral"}], "terms": [{"term": "incentive", "count": 48, "positive": 12, "negative": 11}, {"term": "top-up", "count": 21, "positive": 2, "negative": 2}, {"term": "value", "count": 16, "positive": 1, "negative": 1}, {"term": "tertiary", "count": 14, "positive": 0, "negative": 9}, {"term": "eco", "count": 8, "positive": 0, "negative": 3}, {"term": "company", "count": 7, "positive": 2, "negative": 4}, {"term": "complete", "count": 7, "positive": 0, "negative": 2}, {"term": "criteria", "count": 7, "positive": 0, "negative": 0}, {"term": "phasing", "count": 6, "positive": 0, "negative": 0}, {"term": "plan", "count": 6, "positive": 0, "negative": 0}, {"term": "anyone", "count": 5, "positive": 0, "negative": 0}, {"term": "meaning", "count": 5, "positive": 0, "negative": 1}, {"term": "parameter", "count": 5, "positive": 1, "negative": 0}, {"term": "understand", "count": 5, "positive": 0, "negative": 0}, {"term": "close", "count": 4, "positive": 0, "negative": 0}, {"term": "core", "count": 4, "positive": 0, "negative": 4}, {"term": "doubts", "count": 4, "positive": 0, "negative": 0}, {"term": "hand", "count": 4, "positive": 0, "negative": 0}, {"term": "instead", "count": 4, "positive": 0, "negative": 0}, {"term": "issues", "count": 4, "positive": 0, "negative": 0}, {"term": "money", "count": 4, "positive": 0, "negative": 0}, {"term": "puja", "count": 4, "positive": 1, "negative": 0}, {"term": "raise", "count": 4, "positive": 0, "negative": 0}, {"term": "revised", "count": 4, "positive": 0, "negative": 1}, {"term": "similarly", "count": 4, "positive": 1, "negative": 0}, {"term": "whoever", "count": 4, "positive": 0, "negative": 0}, {"term": "accordingly", "count": 3, "positive": 1, "negative": 1}, {"term": "billing", "count": 3, "positive": 0, "negative": 0}, {"term": "bye", "count": 3, "positive": 0, "negative": 0}, {"term": "confirm", "count": 3, "positive": 0, "negative": 1}, {"term": "current", "count": 3, "positive": 0, "negative": 1}, {"term": "discussion", "count": 3, "positive": 0, "negative": 0}, {"term": "eligible", "count": 3, "positive": 0, "negative": 1}, {"term": "else", "count": 3, "positive": 1, "negative": 0}, {"term": "hey", "count": 3, "positive": 0, "negative": 0}, {"term": "holiday", "count": 3, "positive": 0, "negative": 0}, {"term": "means", "count": 3, "positive": 0, "negative": 0}, {"term": "otherwise", "count": 3, "positive": 0, "negative": 0}, {"term": "run", "count": 3, "positive": 1, "negative": 0}, {"term": "slab", "count": 3, "positive": 0, "negative": 2}, {"term": "virtual", "count": 3, "positive": 0, "negative": 0}, {"term": "achieving", "count": 2, "positive": 0, "negative": 0}, {"term": "doubt", "count": 2, "positive": 0, "negative": 0}, {"term": "earn", "count": 2, "positive": 2, "negative": 0}, {"term": "happened", "count": 2, "positive": 0, "negative": 0}, {"term": "mean", "count": 2, "positive": 0, "negative": 0}, {"term": "mine", "count": 2, "positive": 0, "negative": 0}, {"term": "minutes", "count": 2, "positive": 0, "negative": 0}, {"term": "mobile", "count": 2, "positive": 0, "negative": 0}, {"term": "morning", "count": 2, "positive": 0, "negative": 0}, {"term": "muted", "count": 2, "positive": 0, "negative": 0}, {"term": "rupees", "count": 2, "positive": 2, "negative": 0}, {"term": "rush", "count": 2, "positive": 0, "negative": 1}, {"term": "saying", "count": 2, "positive": 0, "negative": 0}, {"term": "second", "count": 2, "positive": 0, "negative": 1}, {"term": "sort", "count": 2, "positive": 0, "negative": 0}, {"term": "started", "count": 2, "positive": 0, "negative": 0}, {"term": "unmute", "count": 2, "positive": 0, "negative": 0}], "topics": [{"topic": "top‑up incentive", "kind": "issue", "mentions": 6, "sentiment": "neutral", "ev": ["seg_000004", "seg_000005", "seg_000007", "seg_000036", "seg_000044", "seg_000046"]}, {"topic": "billing", "kind": "issue", "mentions": 3, "sentiment": "neutral", "ev": ["seg_000009", "seg_000025", "seg_000026"]}, {"topic": "LMS module", "kind": "issue", "mentions": 2, "sentiment": "negative", "ev": ["seg_000050", "seg_000051"]}, {"topic": "tertiary core", "kind": "issue", "mentions": 2, "sentiment": "neutral", "ev": ["seg_000028", "seg_000030"]}, {"topic": "Eco Paints", "kind": "product", "mentions": 1, "sentiment": "negative", "ev": ["seg_000048"]}]}};
+  const ids = Object.keys(D), slugs = ["bengali", "odia"];
+  const current = () => ids[Math.max(0, slugs.indexOf(location.hash.slice(1)))];
+  window.demoRoute = () => ["#", "meeting", current()];
+  // Some hosts sandbox the page and block storage; the app only uses it for preferences.
+  try { localStorage.getItem("x"); } catch (e) {
+    const m = {}; Object.defineProperty(window, "localStorage", { value: { getItem: (k) => m[k] ?? null, setItem: (k, v) => { m[k] = v; } } }); }
+  const realFetch = window.fetch.bind(window), blobs = {};
+  // Load the whole recording so jumping to a line works even on hosts without range requests.
+  window.demoPlayer = async (id) => {
+    const el = document.getElementById("player"), file = slugs[ids.indexOf(id)] + ".mp3";
+    if (!el) return;
+    el.src = blobs[id] || file;
+    if (blobs[id]) return;
+    try {
+      const r = await realFetch(file);
+      if (!r.ok) return;
+      blobs[id] = URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: "audio/mpeg" }));
+      if (el.isConnected && el.paused && !el.currentTime) el.src = blobs[id];
+    } catch (e) { /* opened as a local file: the plain src still plays */ }
+  };
+  window.fetch = async (url) => {
+    const id = String(url).split("/api/meetings/")[1];
+    const body = url === "/api/units" ? { units: [], levels: [], tree: [] } : D[id];
+    return new Response(JSON.stringify(body || { detail: "not in this demo" }), { status: body ? 200 : 404 });
+  };
+  const fix = () => {
+    const slug = slugs[ids.indexOf(current())];
+    document.querySelectorAll("#demoTabs a").forEach((a) => a.classList.toggle("active", a.hash === "#" + slug));
+    scrollTo(0, 0);
+  };
+  fix(); window.addEventListener("hashchange", fix);
+})();
+</script><script>/* Small dependency-free SVG charts. Colors come from CSS variables (diverging blue/gray/red for sentiment,
+   violet for volume). Every mark has a hover tooltip; every chart has a table view in app.js. */
+(function () {
+  const NS = "http://www.w3.org/2000/svg";
+  const SENT = ["positive", "neutral", "negative"];
+  const COLOR = { positive: "var(--pos)", neutral: "var(--neu)", negative: "var(--neg)" };
+  const tip = () => document.getElementById("tooltip");
+
+  function el(tag, attrs, parent) {
+    const node = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs || {})) node.setAttribute(k, v);
+    if (parent) parent.appendChild(node);
+    return node;
+  }
+  function showTip(evt, html) {
+    const t = tip();
+    t.innerHTML = html;
+    t.hidden = false;
+    const pad = 14, w = t.offsetWidth, h = t.offsetHeight;
+    let x = evt.clientX + pad, y = evt.clientY + pad;
+    if (x + w > innerWidth - 8) x = evt.clientX - w - pad;
+    if (y + h > innerHeight - 8) y = evt.clientY - h - pad;
+    t.style.left = x + "px";
+    t.style.top = y + "px";
+  }
+  function hideTip() { tip().hidden = true; }
+  function bindTip(node, html) {
+    node.addEventListener("mousemove", (e) => showTip(e, typeof html === "function" ? html() : html));
+    node.addEventListener("mouseleave", hideTip);
+  }
+  function svgFor(container, height) {
+    container.innerHTML = "";
+    const width = Math.max(container.clientWidth || 600, 280);
+    const svg = el("svg", { width, height, viewBox: `0 0 ${width} ${height}`, role: "img" }, container);
+    return { svg, width, height };
+  }
+  function niceMax(v) {
+    if (v <= 0) return 1;
+    const p = Math.pow(10, Math.floor(Math.log10(v)));
+    for (const m of [1, 2, 5, 10]) if (m * p >= v) return m * p;
+    return 10 * p;
+  }
+  // Path for a bar with 4px rounded top (data end) and square base.
+  function barPath(x, y, w, h, r = 4) {
+    r = Math.min(r, w / 2, h);
+    if (h <= 0) return "";
+    return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+  }
+  function labelsEvery(n, width) { return Math.max(1, Math.ceil(n / Math.max(1, Math.floor(width / 64)))); }
+
+  function bars(container, rows, { height = 220, color = "var(--vol)", fmt = (v) => v } = {}) {
+    const { svg, width } = svgFor(container, height);
+    const m = { l: 36, r: 8, t: 10, b: 26 }, iw = width - m.l - m.r, ih = height - m.t - m.b;
+    const top = Math.max(...rows.map((r) => r.value), 0);
+    const stepV = niceMax(Math.max(top, 1) / 4), ticks = Math.max(1, Math.ceil(top / stepV)), max = stepV * ticks;
+    const g = el("g", { class: "axis" }, svg);
+    for (let i = 0; i <= ticks; i++) {
+      const y = m.t + ih - (ih * i) / ticks;
+      el("line", { x1: m.l, x2: width - m.r, y1: y, y2: y }, g);
+      el("text", { x: m.l - 6, y: y + 4, "text-anchor": "end" }, g).textContent = fmt(+(stepV * i).toFixed(2));
+    }
+    const step = iw / Math.max(rows.length, 1), bw = Math.min(56, Math.max(2, step - 2)), every = labelsEvery(rows.length, iw);
+    rows.forEach((r, i) => {
+      const x = m.l + i * step + (step - bw) / 2, h = (r.value / max) * ih;
+      if (h > 0) el("path", { d: barPath(x, m.t + ih - h, bw, h), fill: color }, svg);
+      const hit = el("rect", { x: m.l + i * step, y: m.t, width: step, height: ih, fill: "transparent" }, svg);
+      bindTip(hit, r.tip);
+      if (i % every === 0) el("text", { x: x + bw / 2, y: height - 8, "text-anchor": "middle", class: "axis" }, svg)
+        .textContent = r.label;
+    });
+  }
+
+  // 100% stacked sentiment share per period; empty periods show a faint placeholder.
+  function share(container, rows, { height = 220 } = {}) {
+    const { svg, width } = svgFor(container, height);
+    const m = { l: 36, r: 8, t: 10, b: 26 }, iw = width - m.l - m.r, ih = height - m.t - m.b;
+    const g = el("g", { class: "axis" }, svg);
+    for (let i = 0; i <= 4; i++) {
+      const y = m.t + ih - (ih * i) / 4;
+      el("line", { x1: m.l, x2: width - m.r, y1: y, y2: y }, g);
+      el("text", { x: m.l - 6, y: y + 4, "text-anchor": "end" }, g).textContent = `${i * 25}%`;
+    }
+    const step = iw / Math.max(rows.length, 1), bw = Math.min(56, Math.max(2, step - 2)), every = labelsEvery(rows.length, iw);
+    rows.forEach((r, i) => {
+      const x = m.l + i * step + (step - bw) / 2;
+      const total = SENT.reduce((s, k) => s + (r.parts[k] || 0), 0);
+      if (total) {
+        let y = m.t + ih; // stack from baseline: negative, neutral, positive on top
+        ["negative", "neutral", "positive"].forEach((k, j, arr) => {
+          const h = ((r.parts[k] || 0) / total) * ih;
+          if (h <= 0) return;
+          const gap = y < m.t + ih ? 2 : 0; // 2px surface gap between segments
+          const top = y - h;
+          const isTop = arr.slice(j + 1).every((n) => !(r.parts[n] > 0));
+          el("path", { d: isTop ? barPath(x, top, bw, h - gap) : `M${x},${top}h${bw}v${h - gap}h${-bw}Z`, fill: COLOR[k] }, svg);
+          y = top;
+        });
+      }
+      const hit = el("rect", { x: m.l + i * step, y: m.t, width: step, height: ih, fill: "transparent" }, svg);
+      bindTip(hit, r.tip);
+      if (i % every === 0) el("text", { x: x + bw / 2, y: height - 8, "text-anchor": "middle", class: "axis" }, svg)
+        .textContent = r.label;
+    });
+  }
+
+  // Net sentiment line on a fixed -1..1 scale with a zero rule and crosshair tooltip. Gaps where no data.
+  function line(container, rows, { height = 200 } = {}) {
+    const { svg, width } = svgFor(container, height);
+    const m = { l: 36, r: 12, t: 12, b: 26 }, iw = width - m.l - m.r, ih = height - m.t - m.b;
+    const y = (v) => m.t + ih * (1 - (v + 1) / 2);
+    const g = el("g", { class: "axis" }, svg);
+    [-1, -0.5, 0, 0.5, 1].forEach((v) => {
+      el("line", { x1: m.l, x2: width - m.r, y1: y(v), y2: y(v), stroke: v === 0 ? "#bbb" : undefined }, g);
+      el("text", { x: m.l - 6, y: y(v) + 4, "text-anchor": "end" }, g).textContent = v > 0 ? `+${v}` : `${v}`;
+    });
+    const step = rows.length > 1 ? iw / (rows.length - 1) : 0, every = labelsEvery(rows.length, iw);
+    const x = (i) => m.l + (rows.length > 1 ? i * step : iw / 2);
+    let d = "", pen = false;
+    rows.forEach((r, i) => {
+      if (r.value == null) { pen = false; return; }
+      d += `${pen ? "L" : "M"}${x(i)},${y(r.value)}`;
+      pen = true;
+    });
+    el("path", { d, fill: "none", stroke: "var(--ink)", "stroke-width": 2, "stroke-linejoin": "round" }, svg);
+    rows.forEach((r, i) => {
+      if (r.value != null) el("circle", { cx: x(i), cy: y(r.value), r: 4, fill: r.value >= 0.15 ? "var(--pos)" : r.value <= -0.15 ? "var(--neg)" : "var(--neu)",
+        stroke: "#fff", "stroke-width": 2 }, svg);
+      if (i % every === 0) el("text", { x: x(i), y: height - 8, "text-anchor": "middle", class: "axis" }, svg).textContent = r.label;
+    });
+    const cross = el("line", { y1: m.t, y2: m.t + ih, stroke: "#999", "stroke-dasharray": "3 3", visibility: "hidden" }, svg);
+    const hit = el("rect", { x: m.l, y: m.t, width: iw, height: ih, fill: "transparent" }, svg);
+    hit.addEventListener("mousemove", (e) => {
+      const box = svg.getBoundingClientRect();
+      const i = Math.max(0, Math.min(rows.length - 1, Math.round((e.clientX - box.left - m.l) / (step || 1))));
+      cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.setAttribute("visibility", "visible");
+      showTip(e, rows[i].tip);
+    });
+    hit.addEventListener("mouseleave", () => { cross.setAttribute("visibility", "hidden"); hideTip(); });
+  }
+
+  // Horizontal stacked bars (absolute counts), e.g. topic mentions split by sentiment.
+  function hbars(container, rows, { rowH = 26 } = {}) {
+    const height = Math.max(rows.length * rowH + 10, 40);
+    const { svg, width } = svgFor(container, height);
+    const labelW = Math.min(150, width * 0.35), iw = width - labelW - 44;
+    const max = Math.max(...rows.map((r) => SENT.reduce((s, k) => s + (r.parts[k] || 0), 0)), 1);
+    rows.forEach((r, i) => {
+      const yy = 5 + i * rowH, bh = rowH - 10;
+      el("text", { x: labelW - 8, y: yy + bh / 2 + 4, "text-anchor": "end", fill: "var(--ink)", "font-size": 12 }, svg).textContent =
+        r.label.length > 22 ? r.label.slice(0, 21) + "…" : r.label;
+      let x = labelW;
+      const total = SENT.reduce((s, k) => s + (r.parts[k] || 0), 0);
+      SENT.forEach((k) => {
+        const w = ((r.parts[k] || 0) / max) * iw;
+        if (w <= 0) return;
+        el("rect", { x, y: yy, width: Math.max(w - 2, 1), height: bh, rx: 2, fill: COLOR[k] }, svg);
+        x += w;
+      });
+      el("text", { x: x + 4, y: yy + bh / 2 + 4, fill: "var(--ink-2)", "font-size": 11 }, svg).textContent = total;
+      const hit = el("rect", { x: 0, y: yy - 3, width, height: rowH, fill: "transparent" }, svg);
+      bindTip(hit, r.tip);
+    });
+  }
+
+  // Word cloud: size = count, color = net sentiment of the sentences the word appears in.
+  function cloud(container, terms, { height = 300, onClick } = {}) {
+    const { svg, width } = svgFor(container, height);
+    if (!terms.length) return;
+    const max = Math.max(...terms.map((t) => t.count)), min = Math.min(...terms.map((t) => t.count));
+    const placed = [], cx = width / 2, cy = height / 2;
+    const size = (c) => 12 + (max === min ? 12 : ((Math.sqrt(c) - Math.sqrt(min)) / (Math.sqrt(max) - Math.sqrt(min))) * 30);
+    const hits = (a) => placed.some((b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y);
+    for (const t of terms) {
+      const fs = size(t.count), w = t.term.length * fs * 0.56 + 6, h = fs * 1.05;
+      let box = null;
+      for (let k = 0; k < 900; k++) {
+        const a = 0.35 * k, r = 2.2 * a;
+        const b = { x: cx + r * Math.cos(a) * 1.6 - w / 2, y: cy + r * Math.sin(a) - h / 2, w, h };
+        if (b.x < 2 || b.y < 2 || b.x + w > width - 2 || b.y + h > height - 2) continue;
+        if (!hits(b)) { box = b; break; }
+      }
+      if (!box) continue;
+      placed.push(box);
+      const net = t.count ? (t.positive - t.negative) / t.count : 0;
+      const fill = net >= 0.2 ? "var(--pos)" : net <= -0.2 ? "var(--neg)" : "#555";
+      const node = el("text", { x: box.x + w / 2, y: box.y + h * 0.8, "text-anchor": "middle", "font-size": fs.toFixed(1),
+        "font-weight": fs > 26 ? 700 : 500, fill }, svg);
+      node.textContent = t.term;
+      bindTip(node, `<b>${esc(t.term)}</b><br>${t.count} mentions${t.meetings ? ` in ${t.meetings} meetings` : ""}<br>` +
+        `<i style="background:var(--pos)"></i>${t.positive} in positive lines<br><i style="background:var(--neg)"></i>${t.negative} in negative lines`);
+      if (onClick) { node.style.cursor = "pointer"; node.addEventListener("click", () => onClick(t)); }
+    }
+  }
+
+  function esc(s) { return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+  window.Charts = { bars, share, line, hbars, cloud, esc, hideTip, COLOR };
+})();
+</script>
+  <script>/* IndicMeet Listening UI: hash-routed views over the /api endpoints. No build step, no external libraries. */
+(function () {
+  const { esc } = Charts;
+  const view = document.getElementById("view");
+  const unitSelect = document.getElementById("unitSelect");
+  const S = { units: [], byId: {}, unit: localStorage.getItem("unit") || "", g: localStorage.getItem("g") || "week",
+              start: "", end: "", tables: {}, timer: null };
+  const LANGS = [["unknown", "Auto-detect"], ["hi-IN", "Hindi"], ["bn-IN", "Bengali"], ["od-IN", "Odia"], ["ta-IN", "Tamil"],
+    ["te-IN", "Telugu"], ["kn-IN", "Kannada"], ["ml-IN", "Malayalam"], ["mr-IN", "Marathi"], ["gu-IN", "Gujarati"],
+    ["pa-IN", "Punjabi"], ["en-IN", "English"]];
+
+  async function api(path, opts) {
+    const r = await fetch(path, opts);
+    if (!r.ok) {
+      let msg = r.statusText;
+      try { msg = (await r.json()).detail || msg; } catch (e) { /* keep statusText */ }
+      throw new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
+    }
+    return r.json();
+  }
+  const fmtDate = (iso, g) => {
+    const d = new Date(iso + "T00:00:00");
+    if (g === "month") return d.toLocaleDateString("en-IN", { month: "short", year: "2-digit" });
+    return d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+  };
+  const periodName = (r, g) => g === "day" ? fmtDate(r.period_start, "day") : g === "week"
+    ? `Week of ${fmtDate(r.period_start, "day")}` : fmtDate(r.period_start, "month");
+  const score = (v) => v == null ? "–" : (v > 0 ? "+" : "") + v.toFixed(2);
+  const label = (v) => v == null ? "neutral" : v >= 0.15 ? "positive" : v <= -0.15 ? "negative" : "neutral";
+  const chip = (s, text) => `<span class="chip ${s}">${esc(text || s)}</span>`;
+  const pct = (a, b) => b ? Math.round((100 * a) / b) + "%" : "–";
+  const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+  // ---------- units ----------
+  async function loadUnits() {
+    const data = await api("/api/units");
+    S.units = data.units; S.levels = data.levels; S.tree = data.tree;
+    S.byId = Object.fromEntries(S.units.map((u) => [u.id, u]));
+    if (!S.byId[S.unit]) S.unit = data.tree[0]?.id || "";
+    const opts = [];
+    const walk = (n, depth) => { opts.push(`<option value="${n.id}">${" ".repeat(depth)}${esc(n.level)} · ${esc(n.name)}</option>`);
+      n.children.forEach((c) => walk(c, depth + 1)); };
+    data.tree.forEach((n) => walk(n, 0));
+    unitSelect.innerHTML = opts.join("") || `<option value="">No units yet</option>`;
+    unitSelect.value = S.unit;
+  }
+  unitSelect.addEventListener("change", () => { setUnit(unitSelect.value); });
+  function setUnit(id) {
+    S.unit = id; localStorage.setItem("unit", id); unitSelect.value = id;
+    const tab = (location.hash.split("/")[1] || "dashboard").split("?")[0];
+    if (tab === "meeting" || tab === "org") location.hash = "#/dashboard"; else route();
+  }
+  function unitOptions(selected, filter) {
+    const out = [];
+    const walk = (n, depth) => { if (!filter || filter(n)) out.push(`<option value="${n.id}" ${n.id === selected ? "selected" : ""}>${" ".repeat(depth)}${esc(n.level)} · ${esc(n.name)}</option>`);
+      n.children.forEach((c) => walk(c, depth + 1)); };
+    (S.tree || []).forEach((n) => walk(n, 0));
+    return out.join("");
+  }
+  const crumbs = (list) => `<div class="crumbs">${list.map((u, i) =>
+    `${i ? '<span class="sep">›</span>' : ""}<a href="#" data-unit="${u.id}">${esc(u.level)} ${esc(u.name)}</a>`).join("")}</div>`;
+  view.addEventListener("click", (e) => {
+    const a = e.target.closest("[data-unit]");
+    if (a) { e.preventDefault(); setUnit(a.dataset.unit); return; }
+    const t = e.target.closest("[data-table]");
+    if (t) { e.preventDefault(); const box = document.getElementById(t.dataset.table); box.hidden = !box.hidden;
+      t.textContent = box.hidden ? "Table view" : "Hide table"; return; }
+    segJump(e);
+  });
+
+  // ---------- router ----------
+  async function route() {
+    clearInterval(S.timer); Charts.hideTip();
+    const [, tab = "dashboard", arg] = window.demoRoute();
+    document.querySelectorAll("#tabs a").forEach((a) => a.classList.toggle("active", a.dataset.tab === (tab === "meeting" ? "meetings" : tab)));
+    try {
+      if (tab === "meeting") return await meetingView(arg);
+      if (tab === "meetings") return await meetingsView();
+      if (tab === "upload") return await uploadView();
+      if (tab === "org") return await orgView();
+      return await dashboardView();
+    } catch (err) {
+      view.innerHTML = `<div class="banner err">Could not load: ${esc(err.message)}</div>`;
+    }
+  }
+  window.addEventListener("hashchange", route);
+  let resizeTimer;
+  window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => S.redraw && S.redraw(), 150); });
+
+  // ---------- dashboard ----------
+  async function dashboardView() {
+    if (!S.unit) { view.innerHTML = `<div class="empty">No organisation yet. <a href="#/org">Add units</a> first.</div>`; return; }
+    const q = new URLSearchParams({ unit_id: S.unit, granularity: S.g });
+    if (S.start) q.set("start", S.start);
+    if (S.end) q.set("end", S.end);
+    const d = await api("/api/dashboard?" + q);
+    const t = d.totals, g = d.granularity;
+    const series = d.series;
+    view.innerHTML = `
+      ${crumbs(d.breadcrumb)}
+      <div class="row"><h1>${esc(d.unit.name)} <span class="chip lvl">${esc(d.unit.level)}</span></h1><span class="spacer"></span>
+        <a class="btn" href="#/upload">+ Upload recordings</a></div>
+      <div class="toolbar">
+        <div class="seg" id="gran">${["day", "week", "month"].map((x) => `<button data-g="${x}" class="${x === g ? "on" : ""}">${x[0].toUpperCase() + x.slice(1)}</button>`).join("")}</div>
+        <label class="muted small">From <input type="date" id="from" value="${S.start || d.start}"></label>
+        <label class="muted small">To <input type="date" id="to" value="${S.end || d.end}"></label>
+        <button class="btn secondary" id="resetRange">Latest</button>
+        <span class="muted small">${fmtDate(d.start, "day")} – ${fmtDate(d.end, "day")} · includes every meeting under this ${esc(d.unit.level)}</span>
+      </div>
+      ${t.demo_meetings ? `<div class="banner">This team has <b>${t.demo_meetings}</b> synthetic [DEMO] meetings in total (not real recordings); they are counted in these charts. Remove with <code>python -m listening.demo_seed --clear</code>.</div>` : ""}
+      ${t.failed ? `<div class="banner err">${t.failed} meeting(s) failed processing. <a href="#/meetings">Review and retry</a>.</div>` : ""}
+      <div class="grid kpis">
+        ${kpi("Meetings", t.meetings, t.pending ? `${t.pending} processing` : `${(t.audio_minutes / 60).toFixed(1)} h of audio`)}
+        ${kpi("Net sentiment", score(t.sentiment_score), chip(label(t.sentiment_score), label(t.sentiment_score)))}
+        ${kpi("Positive lines", pct(t.positive_segments, t.segments), `${t.positive_segments} of ${t.segments}`)}
+        ${kpi("Negative lines", pct(t.negative_segments, t.segments), `${t.negative_meetings} negative meetings`)}
+        ${kpi("Issues raised", t.issues, `${t.action_items} action items`)}
+      </div>
+      <div class="grid two">
+        <div class="card"><header><h2>Meetings per ${g}</h2><span class="spacer"></span><button class="linkbtn" data-table="tblMeet">Table view</button></header>
+          <div id="chMeet"></div>${table("tblMeet", ["Period", "Meetings", "Audio min", "Issues", "Actions"],
+            series.map((r) => [periodName(r, g), r.meetings, r.audio_minutes.toFixed(1), r.issues, r.action_items]))}</div>
+        <div class="card"><header><h2>Net sentiment</h2><span class="muted small">(positive − negative) ÷ lines, −1 to +1</span></header>
+          <div id="chNet"></div></div>
+      </div>
+      <div class="grid two" style="margin-top:16px">
+        <div class="card"><header><h2>Sentiment mix per ${g}</h2><span class="spacer"></span>${legend()}<button class="linkbtn" data-table="tblSent">Table view</button></header>
+          <div id="chShare"></div>${table("tblSent", ["Period", "Positive", "Neutral", "Negative", "Net"],
+            series.map((r) => [periodName(r, g), r.positive_segments, r.neutral_segments, r.negative_segments, score(r.sentiment_score)]))}</div>
+        <div class="card"><header><h2>Word cloud</h2><span class="spacer"></span>
+          <span class="legend"><span><i style="background:var(--pos)"></i>mostly positive</span><span><i style="background:#555"></i>mixed</span><span><i style="background:var(--neg)"></i>mostly negative</span></span>
+          <button class="linkbtn" data-table="tblTerms">Table view</button></header>
+          <div id="chCloud" class="cloud"></div>${table("tblTerms", ["Term", "Mentions", "Meetings", "In positive", "In negative"],
+            d.terms.map((x) => [x.term, x.count, x.meetings, x.positive, x.negative]))}</div>
+      </div>
+      <div class="grid two" style="margin-top:16px">
+        <div class="card"><header><h2>Products & topics (share of voice)</h2><span class="spacer"></span>${legend()}<button class="linkbtn" data-table="tblTopics">Table view</button></header>
+          <div id="chTopics">${d.topics.length ? "" : '<div class="empty">No topics yet</div>'}</div>${table("tblTopics", ["Topic", "Kind", "Mentions", "Meetings", "Positive", "Neutral", "Negative"],
+            d.topics.map((x) => [x.topic, x.kind, x.mentions, x.meetings, x.positive, x.neutral, x.negative]))}</div>
+        <div class="card"><header><h2>${d.children.length ? `Teams under ${esc(d.unit.name)}` : "Team"}</h2><span class="muted small">click to drill down</span></header>
+          ${d.children.length ? childrenTable(d.children) : '<div class="empty">This is the last level. Meetings are listed below.</div>'}</div>
+      </div>
+      <div class="card" style="margin-top:16px"><header><h2>Meetings in this range</h2><span class="spacer"></span><a href="#/meetings" class="small">All meetings →</a></header>
+        ${meetingTable(d.recent)}</div>`;
+    view.querySelectorAll("#gran button").forEach((b) => b.addEventListener("click", () => {
+      S.g = b.dataset.g; localStorage.setItem("g", S.g); S.start = S.end = ""; route(); }));
+    view.querySelector("#from").addEventListener("change", (e) => { S.start = e.target.value; route(); });
+    view.querySelector("#to").addEventListener("change", (e) => { S.end = e.target.value; route(); });
+    view.querySelector("#resetRange").addEventListener("click", () => { S.start = S.end = ""; route(); });
+    bindMeetingRows();
+    S.redraw = () => {
+      Charts.bars(document.getElementById("chMeet"), series.map((r) => ({ label: fmtDate(r.period_start, g), value: r.meetings,
+        tip: `<b>${esc(periodName(r, g))}</b><br>${r.meetings} meetings · ${r.audio_minutes.toFixed(0)} audio min<br>${r.issues} issues · ${r.action_items} action items` })));
+      Charts.line(document.getElementById("chNet"), series.map((r) => ({ label: fmtDate(r.period_start, g), value: r.sentiment_score,
+        tip: `<b>${esc(periodName(r, g))}</b><br>Net sentiment ${score(r.sentiment_score)}${r.meetings ? `<br>${r.meetings} meetings` : "<br>no meetings"}` })));
+      Charts.share(document.getElementById("chShare"), series.map((r) => ({ label: fmtDate(r.period_start, g),
+        parts: { positive: r.positive_segments, neutral: r.neutral_segments, negative: r.negative_segments },
+        tip: `<b>${esc(periodName(r, g))}</b><br><i style="background:var(--pos)"></i>Positive ${pct(r.positive_segments, r.segments)} (${r.positive_segments})<br>` +
+          `<i style="background:var(--neu)"></i>Neutral ${pct(r.neutral_segments, r.segments)} (${r.neutral_segments})<br>` +
+          `<i style="background:var(--neg)"></i>Negative ${pct(r.negative_segments, r.segments)} (${r.negative_segments})` })));
+      Charts.cloud(document.getElementById("chCloud"), d.terms.slice(0, 60));
+      if (d.topics.length) Charts.hbars(document.getElementById("chTopics"), d.topics.slice(0, 12).map((x) => ({ label: x.topic,
+        parts: { positive: x.positive, neutral: x.neutral, negative: x.negative },
+        tip: `<b>${esc(x.topic)}</b> (${esc(x.kind)})<br>${x.mentions} mentions in ${x.meetings} meetings<br>Meeting tone: ${x.positive} positive · ${x.neutral} neutral · ${x.negative} negative` })));
+    };
+    S.redraw();
+  }
+  const kpi = (l, v, sub) => `<div class="kpi"><div class="label">${l}</div><div class="value">${v}</div><div class="sub">${sub || ""}</div></div>`;
+  const legend = () => `<span class="legend"><span><i style="background:var(--pos)"></i>Positive</span><span><i style="background:var(--neu)"></i>Neutral</span><span><i style="background:var(--neg)"></i>Negative</span></span>`;
+  function table(id, heads, rows) {
+    return `<div id="${id}" hidden style="max-height:280px;overflow:auto;margin-top:8px"><table><thead><tr>${heads.map((h, i) =>
+      `<th class="${i ? "num" : ""}">${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) =>
+      `<tr>${r.map((c, i) => `<td class="${i ? "num" : ""}">${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  }
+  function childrenTable(rows) {
+    return `<table><thead><tr><th>Unit</th><th class="num">Meetings</th><th class="num">Audio h</th><th>Net sentiment</th>
+      <th class="num">Neg. meetings</th><th class="num">Issues</th></tr></thead><tbody>${rows.map((c) => {
+      const s = c.sentiment_score, w = s == null ? 0 : Math.abs(s) * 50;
+      return `<tr class="click" data-unit="${c.id}"><td><span class="chip lvl">${esc(c.level)}</span> ${esc(c.name)}</td>
+        <td class="num">${c.meetings}</td><td class="num">${(c.audio_minutes / 60).toFixed(1)}</td>
+        <td><div class="row" style="gap:8px;flex-wrap:nowrap"><div class="bar-inline"><span style="left:${s >= 0 ? 50 : 50 - w}%;width:${w}%;background:${s >= 0 ? "var(--pos)" : "var(--neg)"}"></span></div>
+          <span class="small">${score(s)}</span></div></td>
+        <td class="num">${c.negative_meetings}</td><td class="num">${c.issues}</td></tr>`; }).join("")}</tbody></table>`;
+  }
+  function meetingTable(rows) {
+    if (!rows.length) return `<div class="empty">No meetings in this range.</div>`;
+    return `<div style="max-height:520px;overflow:auto"><table><thead><tr><th>Date</th><th>Meeting</th><th>Conducted by</th><th>Reporting line</th>
+      <th>Sentiment</th><th class="num">Min</th><th>Status</th></tr></thead><tbody>${rows.map((m) => `
+      <tr class="click" data-meeting="${m.id}"><td>${fmtDate(m.meeting_date, "day")}</td>
+        <td>${esc(m.title)} ${m.is_demo ? chip("demo", "demo") : ""}</td>
+        <td>${m.owner ? `<span class="chip lvl">${esc(m.owner.level)}</span> ${esc(m.owner.name)}` : ""}</td>
+        <td class="small muted">${m.chain.slice(0, -1).map((u) => esc(u.name)).join(" › ")}</td>
+        <td>${m.sentiment ? chip(m.sentiment, `${m.sentiment} ${score(m.sentiment_score)}`) : "–"}</td>
+        <td class="num">${m.duration_min || "–"}</td>
+        <td>${chip("status-" + m.status, m.status === "processing" ? `processing: ${m.stage || ""}` : m.status)}</td></tr>`).join("")}</tbody></table></div>`;
+  }
+  function bindMeetingRows() {
+    view.querySelectorAll("tr[data-meeting]").forEach((tr) => tr.addEventListener("click", () => { location.hash = "#/meeting/" + tr.dataset.meeting; }));
+  }
+
+  // ---------- meetings list ----------
+  async function meetingsView() {
+    const draw = async () => {
+      const data = await api("/api/meetings?" + new URLSearchParams({ unit_id: S.unit, limit: 500 }));
+      const busy = data.meetings.some((m) => m.status === "queued" || m.status === "processing");
+      const failed = data.meetings.filter((m) => m.status === "failed");
+      view.innerHTML = `${S.byId[S.unit] ? crumbs([S.byId[S.unit]]) : ""}<div class="row"><h1>Meetings</h1><span class="spacer"></span><a class="btn" href="#/upload">+ Upload</a></div>
+        <p class="muted">Every meeting conducted by ${esc(S.byId[S.unit]?.name || "")} or anyone under them. Newest first. ${busy ? "Refreshing every 5 s while processing." : ""}</p>
+        ${failed.length ? `<div class="card" style="margin-bottom:16px"><h2>Failed</h2>${failed.map((m) => `<div class="row" style="margin:6px 0">
+          <b>${esc(m.title)}</b><span class="muted small">${esc(m.error || "")}</span><span class="spacer"></span>
+          <button class="btn secondary" data-retry="${m.id}">Retry</button></div>`).join("")}</div>` : ""}
+        <div class="card">${meetingTable(data.meetings)}</div>`;
+      bindMeetingRows();
+      view.querySelectorAll("[data-retry]").forEach((b) => b.addEventListener("click", async () => {
+        b.disabled = true; await api(`/api/meetings/${b.dataset.retry}/retry`, { method: "POST" }); draw(); }));
+      return busy;
+    };
+    if (await draw()) S.timer = setInterval(async () => { if (!(await draw())) clearInterval(S.timer); }, 5000);
+  }
+
+  // ---------- single meeting ----------
+  async function meetingView(id) {
+    const m = await api("/api/meetings/" + id);
+    const ins = m.insight;
+    const segIndex = Object.fromEntries(m.segments.map((s) => [s.segment_id, s]));
+    const evLinks = (ev) => `<span class="ev">${(ev || []).map((e) => `<a href="#" data-seg="${e}">${segIndex[e] ? clock(segIndex[e].start) : e}</a>`).join("")}</span>`;
+    const dur = m.segments.length ? Math.max(...m.segments.map((s) => s.end)) : 0;
+    view.innerHTML = `
+      ${crumbs(m.chain)}
+      <div class="row"><h1>${esc(m.title)}</h1>${m.is_demo ? chip("demo", "synthetic demo") : ""}<span class="spacer"></span>
+        ${m.status === "failed" || m.status === "done" ? `<button class="btn secondary" id="retry">Reprocess</button>` : ""}</div>
+      <p class="muted">${fmtDate(m.meeting_date, "day")} · conducted by <b>${esc(m.owner?.name || "")}</b> (${esc(m.owner?.level || "")})
+        · uploaded by ${esc(m.uploaded_by || "–")} · language ${esc(m.language || "–")} · ${m.duration_min} min
+        · ${chip("status-" + m.status, m.status)}</p>
+      ${m.error ? `<div class="banner err">${esc(m.error)}</div>` : ""}
+      ${m.status !== "done" ? `<div class="banner">This meeting is ${esc(m.status)}${m.stage ? ` (${esc(m.stage)})` : ""}. The page refreshes until it is done.</div>` : ""}
+      ${ins ? `
+      <div class="grid kpis">
+        ${kpi("Meeting sentiment", score(ins.sentiment_score), chip(ins.sentiment_label))}
+        ${kpi("Positive lines", ins.counts.positive, pct(ins.counts.positive, ins.counts.positive + ins.counts.neutral + ins.counts.negative))}
+        ${kpi("Negative lines", ins.counts.negative, pct(ins.counts.negative, ins.counts.positive + ins.counts.neutral + ins.counts.negative))}
+        ${kpi("Issues", ins.issues.length, `${ins.action_items.length} action items`)}
+      </div>
+      <div class="card" style="margin-bottom:16px"><header><h2>Sentiment through the meeting</h2><span class="spacer"></span>${legend()}</header>
+        <div class="timeline" id="tl">${m.segments.map((s) => `<div data-seg="${s.segment_id}" style="flex:${Math.max(s.end - s.start, 0.5)};background:${s.sentiment ? `var(--${s.sentiment === "positive" ? "pos" : s.sentiment === "negative" ? "neg" : "neu"})` : "#eee"}"></div>`).join("")}</div>
+        <div class="row muted small" style="justify-content:space-between;margin-top:4px"><span>0:00</span><span>${clock(dur)}</span></div></div>
+      <div class="grid two">
+        <div class="card"><h2>Summary</h2><p>${esc(ins.summary) || '<span class="muted">No summary</span>'}</p>
+          ${ins.key_points.length ? `<h2>Key points</h2><ul class="bullets">${ins.key_points.map((p) => `<li>${esc(p.text)}${evLinks(p.ev)}</li>`).join("")}</ul>` : ""}
+          ${ins.issues.length ? `<h2 style="margin-top:12px">Issues raised</h2><ul class="bullets">${ins.issues.map((p) => `<li>${esc(p.issue)}${evLinks(p.ev)}</li>`).join("")}</ul>` : ""}
+          ${ins.action_items.length ? `<h2 style="margin-top:12px">Action items</h2><ul class="bullets">${ins.action_items.map((a) => `<li>${esc(a.task)}${a.owner ? ` — <b>${esc(a.owner)}</b>` : ""}${a.due ? ` (due ${esc(a.due)})` : ""}${evLinks(a.ev)}</li>`).join("")}</ul>` : ""}
+          ${ins.warnings.length ? `<p class="muted small">Checks: ${ins.warnings.map(esc).join(", ")}</p>` : ""}
+          <p class="muted small">English text from Sarvam ${esc(m.sarvam_model || "")} translate mode; summary and sentiment by ${esc(m.llm_model || "")}.
+            AI-generated: verify against the cited lines.</p></div>
+        <div class="card"><header><h2>Word cloud</h2></header><div id="mCloud" class="cloud"></div>
+          ${m.topics.length ? `<h2>Products & topics</h2><div id="mTopics"></div>` : ""}</div>
+      </div>` : ""}
+      ${!m.is_demo && m.status === "done" ? `<div class="card" style="margin-top:16px"><h2>Recording</h2><audio controls preload="none" style="width:100%" id="player"></audio></div>` : ""}
+      <div class="card transcript" style="margin-top:16px"><header><h2>English transcript</h2><span class="muted small">${m.segments.length} lines · speaker labels from diarization</span></header>
+        ${m.segments.map((s) => `<div class="seg-row ${s.quality}" id="${s.segment_id}"><span class="t"><a href="#" data-play="${s.start}">${clock(s.start)}</a></span>
+          <span class="small"><b>${esc(s.speaker.replace("SPEAKER_", "Speaker "))}</b></span><span>${esc(s.text)}
+          ${s.quality !== "accepted" ? `<span class="muted small"> [${esc(s.quality)}: ${esc((s.reasons || []).join(", "))}]</span>` : ""}</span>
+          <span>${s.sentiment ? chip(s.sentiment) : ""}</span></div>`).join("") || '<div class="empty">No transcript yet.</div>'}</div>`;
+    window.demoPlayer(m.id);
+    view.querySelector("#retry")?.addEventListener("click", async () => { await api(`/api/meetings/${id}/retry`, { method: "POST" }); route(); });
+    const tl = document.getElementById("tl");
+    if (tl) tl.querySelectorAll("div").forEach((div) => {
+      const s = segIndex[div.dataset.seg];
+      div.addEventListener("mousemove", (e) => { const t = document.getElementById("tooltip"); t.innerHTML = `<b>${clock(s.start)} ${esc(s.speaker)}</b> · ${esc(s.sentiment || "excluded")}<br>${esc(s.text.slice(0, 160))}`;
+        t.hidden = false; t.style.left = e.clientX + 12 + "px"; t.style.top = e.clientY + 12 + "px"; });
+      div.addEventListener("mouseleave", Charts.hideTip);
+      div.addEventListener("click", () => jump(s.segment_id));
+    });
+    S.redraw = () => {
+      if (document.getElementById("mCloud")) Charts.cloud(document.getElementById("mCloud"), m.terms.slice(0, 50), { height: 260 });
+      if (document.getElementById("mTopics")) Charts.hbars(document.getElementById("mTopics"), m.topics.slice(0, 8).map((x) => ({
+        label: x.topic, parts: { [x.sentiment]: x.mentions }, tip: `<b>${esc(x.topic)}</b> (${esc(x.kind)})<br>${x.mentions} lines · ${esc(x.sentiment)}` })));
+    };
+    S.redraw();
+    if (m.status === "queued" || m.status === "processing") S.timer = setInterval(async () => {
+      const fresh = await api("/api/meetings/" + id); if (fresh.status !== m.status || fresh.stage !== m.stage) route(); }, 5000);
+  }
+  function jump(sid) {
+    const row = document.getElementById(sid);
+    if (!row) return;
+    document.querySelectorAll(".seg-row.hl").forEach((r) => r.classList.remove("hl"));
+    row.classList.add("hl"); row.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+  function segJump(e) {
+    const a = e.target.closest("[data-seg]");
+    if (a && a.tagName === "A") { e.preventDefault(); jump(a.dataset.seg); }
+    const p = e.target.closest("[data-play]");
+    if (p) { e.preventDefault(); const pl = document.getElementById("player"); if (pl) { pl.currentTime = +p.dataset.play; pl.play(); } }
+  }
+
+  // ---------- upload ----------
+  async function uploadView() {
+    if (!S.units.length) { view.innerHTML = `<div class="empty">Add your organisation first: <a href="#/org">Organisation</a>.</div>`; return; }
+    const today = new Date().toISOString().slice(0, 10);
+    view.innerHTML = `<h1>Upload recordings</h1>
+      <p class="muted">Each file becomes one meeting. Audio is sent to Sarvam (speech → English with speaker separation), then Groq writes the summary,
+        sentiment and topics. No native-language transcript is kept in this app.</p>
+      <div class="grid two"><div class="card"><form class="stack" id="up">
+        <label>Meeting date<input type="date" name="meeting_date" value="${today}" required></label>
+        <label>Conducted by (the person who ran the meeting)<select name="owner_unit_id" required>${unitOptions(S.unit)}</select></label>
+        <label>Uploaded by<select name="uploaded_by_unit_id"><option value="">Same as conducted by</option>${unitOptions("")}</select></label>
+        <label>Title (optional)<input name="title" placeholder="e.g. Morning gate meeting"></label>
+        <label>Spoken language<select name="language">${LANGS.map(([v, n]) => `<option value="${v}">${n}</option>`).join("")}</select>
+          <span class="small">Pick the language when you know it.</span></label>
+        <div class="drop" id="drop">Drop recordings here or click to choose<br><span class="small">mp4, m4a, mp3, wav, ogg, webm, mkv, mov…</span>
+          <input type="file" id="files" name="files" multiple accept="audio/*,video/*" hidden></div>
+        <div id="picked" class="small muted"></div>
+        <div class="row"><button class="btn" type="submit">Upload and process</button><span id="upStatus" class="muted small"></span></div>
+      </form></div>
+      <div class="card"><h2>Processing queue</h2><div id="queue" class="small muted">Loading…</div></div></div>`;
+    const form = view.querySelector("#up"), input = view.querySelector("#files"), drop = view.querySelector("#drop");
+    let files = [];
+    const showPicked = () => { view.querySelector("#picked").innerHTML = files.map((f) => `${esc(f.name)} · ${(f.size / 1e6).toFixed(1)} MB`).join("<br>"); };
+    drop.addEventListener("click", () => input.click());
+    input.addEventListener("change", () => { files = [...input.files]; showPicked(); });
+    drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+    drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+    drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); files = [...e.dataTransfer.files]; showPicked(); });
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (!files.length) { view.querySelector("#upStatus").textContent = "Choose at least one recording."; return; }
+      const fd = new FormData(form);
+      fd.delete("files");
+      if (!fd.get("uploaded_by_unit_id")) fd.delete("uploaded_by_unit_id");
+      files.forEach((f) => fd.append("files", f));
+      const xhr = new XMLHttpRequest(), status = view.querySelector("#upStatus"), btn = form.querySelector("button");
+      btn.disabled = true;
+      xhr.upload.onprogress = (ev) => { if (ev.lengthComputable) status.textContent = `Uploading ${Math.round((100 * ev.loaded) / ev.total)}%`; };
+      xhr.onload = () => { btn.disabled = false;
+        if (xhr.status === 200) { status.textContent = `Queued ${JSON.parse(xhr.responseText).ids.length} meeting(s).`; files = []; showPicked(); input.value = ""; queue(); }
+        else { let msg = xhr.statusText; try { msg = JSON.parse(xhr.responseText).detail; } catch (err) { /* keep */ } status.textContent = "Upload failed: " + msg; } };
+      xhr.onerror = () => { btn.disabled = false; status.textContent = "Upload failed (network)."; };
+      xhr.open("POST", "/api/meetings"); xhr.send(fd);
+    });
+    const queue = async () => {
+      const data = await api("/api/meetings?" + new URLSearchParams({ unit_id: S.unit, limit: 15, demo: false, order: "uploaded" }));
+      const rows = data.meetings;
+      const box = view.querySelector("#queue");
+      if (!box) return;
+      box.innerHTML = rows.length ? `<table><tbody>${rows.map((m) => `<tr class="click" data-meeting="${m.id}"><td>${esc(m.title)}<br><span class="muted">${esc(m.owner?.name || "")} · ${fmtDate(m.meeting_date, "day")}</span></td>
+        <td>${chip("status-" + m.status, m.status === "processing" ? m.stage : m.status)}</td></tr>`).join("")}</tbody></table>` : "No uploads yet.";
+      bindMeetingRows();
+    };
+    await queue();
+    S.timer = setInterval(queue, 5000);
+  }
+
+  // ---------- organisation ----------
+  async function orgView() {
+    await loadUnits();
+    const node = (n) => `<li><span class="chip lvl">${esc(n.level)}</span> <a href="#" data-unit="${n.id}">${esc(n.name)}</a>
+      ${n.children.length ? `<ul>${n.children.map(node).join("")}</ul>` : ""}</li>`;
+    view.innerHTML = `<h1>Organisation</h1><p class="muted">CEO › NSM › RSM › ASM › TSE. Each dashboard rolls up every meeting below that person.</p>
+      <div class="grid two"><div class="card tree"><h2>Hierarchy</h2>${S.tree.length ? `<ul>${S.tree.map(node).join("")}</ul>` : '<div class="empty">Empty</div>'}</div>
+      <div><div class="card"><h2>Add one person / unit</h2><form class="stack" id="addUnit">
+        <label>Name<input name="name" required></label>
+        <label>Level<select name="level">${S.levels.map((l) => `<option>${l}</option>`).join("")}</select></label>
+        <label>Reports to<select name="parent_id"><option value="">(none: top level)</option>${unitOptions("")}</select></label>
+        <div class="row"><button class="btn">Add</button><span class="small muted" id="addMsg"></span></div></form></div>
+      <div class="card" style="margin-top:16px"><h2>Add many (one reporting line per row)</h2><form class="stack" id="addPaths">
+        <label>CEO › NSM › RSM › ASM › TSE names separated by "&gt;"<textarea name="lines" rows="6" placeholder="CEO > NSM India > RSM East > ASM East-1 > Sourav Das"></textarea></label>
+        <div class="row"><button class="btn">Add rows</button><span class="small muted" id="pathMsg"></span></div></form></div></div></div>`;
+    const submit = (id, url, body, msgId) => view.querySelector(id).addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fd = Object.fromEntries(new FormData(e.target));
+      try { await api(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body(fd)) });
+        await loadUnits(); orgView(); }
+      catch (err) { view.querySelector(msgId).textContent = err.message; }
+    });
+    submit("#addUnit", "/api/units", (fd) => ({ name: fd.name, level: fd.level, parent_id: fd.parent_id || null }), "#addMsg");
+    submit("#addPaths", "/api/units/paths", (fd) => ({ lines: fd.lines }), "#pathMsg");
+  }
+
+  loadUnits().then(route).catch((e) => { view.innerHTML = `<div class="banner err">${esc(e.message)}</div>`; });
+})();
+</script>
+</body>
+</html>
